@@ -1,0 +1,71 @@
+name: Native QA
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  android:
+    strategy:
+      fail-fast: false
+      matrix:
+        profile: [pixel_7, pixel_tablet]
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - name: Enable KVM access on ephemeral runner
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          ls -l /dev/kvm
+      - name: Install build tools and build synthetic APK
+        run: |
+          sdkmanager "platforms;android-35" "build-tools;35.0.0"
+          bash android/build.sh
+      - name: Run Android native UI test
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: ${{ matrix.profile }}
+          emulator-options: -no-window -no-snapshot -noaudio -no-boot-anim -gpu swiftshader_indirect
+          script: bash android/test.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: android-${{ matrix.profile }}
+          path: artifacts/
+          if-no-files-found: warn
+  ios:
+    strategy:
+      fail-fast: false
+      matrix:
+        family: [iPhone, iPad]
+    runs-on: macos-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: Create native Xcode project
+        run: |
+          command -v xcodegen >/dev/null || brew install xcodegen
+          xcodegen generate
+      - name: Select simulator
+        id: simulator
+        env:
+          FAMILY: ${{ matrix.family }}
+        run: |
+          xcrun simctl list devices available -j > devices.json
+          python3 -c 'import json,os; d=json.load(open("devices.json")); a=[x for k,l in d["devices"].items() if "iOS" in k for x in l if x["name"].startswith(os.environ["FAMILY"]) and x.get("isAvailable")]; assert a, "No matching simulator"; print("udid="+a[-1]["udid"])' >> "$GITHUB_OUTPUT"
+      - name: Run native XCTest
+        env:
+          UDID: ${{ steps.simulator.outputs.udid }}
+        run: |
+          xcodebuild -project QAFixture.xcodeproj -scheme QAFixture -destination "platform=iOS Simulator,id=$UDID" -parallel-testing-enabled NO -resultBundlePath qa-result.xcresult test
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ios-${{ matrix.family }}
+          path: qa-result.xcresult
+          if-no-files-found: warn

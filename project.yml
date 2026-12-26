@@ -1,0 +1,33 @@
+name: QAFixture
+options:
+  bundleIdPrefix: dev.sorenqa
+targets:
+  QAFixture:
+    type: application
+    platform: iOS
+    deploymentTarget: "17.0"
+    sources: [ios/App]
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: dev.sorenqa.fixture
+        TARGETED_DEVICE_FAMILY: "1,2"
+  QAFixtureUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    deploymentTarget: "17.0"
+    sources: [ios/UITests]
+    dependencies:
+      - target: QAFixture
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: dev.sorenqa.fixture.uitests
+schemes:
+  QAFixture:
+    build:
+      targets:
+        QAFixture: all
+        QAFixtureUITests: [test]
+    test:
+      targets: [QAFixtureUITests]
