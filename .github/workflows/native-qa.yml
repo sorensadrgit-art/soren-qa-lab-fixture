@@ -47,6 +47,7 @@ jobs:
         with:
           name: android-${{ matrix.profile }}
           path: artifacts/
+          retention-days: 1
           if-no-files-found: warn
   ios:
     if: inputs.platform != 'android'
@@ -79,4 +80,5 @@ jobs:
         with:
           name: ios-${{ matrix.family }}
           path: qa-result.xcresult
+          retention-days: 1
           if-no-files-found: warn
