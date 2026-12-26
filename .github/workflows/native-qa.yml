@@ -1,10 +1,17 @@
 name: Native QA
 on:
   workflow_dispatch:
+    inputs:
+      platform:
+        description: Native platform to validate
+        type: choice
+        options: [all, android, ios]
+        default: all
 permissions:
   contents: read
 jobs:
   android:
+    if: inputs.platform != 'ios'
     strategy:
       fail-fast: false
       matrix:
@@ -19,6 +26,7 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
           ls -l /dev/kvm
+      - uses: android-actions/setup-android@v3
       - name: Install build tools and build synthetic APK
         run: |
           sdkmanager "platforms;android-35" "build-tools;35.0.0"
@@ -39,6 +47,7 @@ jobs:
           path: artifacts/
           if-no-files-found: warn
   ios:
+    if: inputs.platform != 'android'
     strategy:
       fail-fast: false
       matrix:
